@@ -8,6 +8,7 @@ import {
   isRecentTabSwitcherCommitRelease,
   matchesRecentTabSwitcherChord
 } from '../../../../shared/window-shortcut-policy'
+import { getWorkspaceMultiplexerLayouts } from '../../../../shared/workspace-multiplexer-collections'
 import {
   buildRecentTabSwitcherModel,
   getNextRecentTabSwitcherIndex,
@@ -56,6 +57,18 @@ export default function RecentTabSwitcher(): React.JSX.Element | null {
   const openOrAdvance = useCallback(
     (direction: 1 | -1): void => {
       const store = useAppStore.getState()
+      if (store.activeView === 'multiplexer') {
+        setSwitcherState(null)
+        const layouts = getWorkspaceMultiplexerLayouts(store.workspaceMultiplexer)
+        if (layouts.length > 1) {
+          const activeIndex = layouts.findIndex(
+            (layout) => layout.id === store.workspaceMultiplexer.activeLayoutId
+          )
+          const nextIndex = getNextRecentTabSwitcherIndex(layouts.length, activeIndex, direction)
+          store.selectWorkspaceMultiplexer(layouts[nextIndex]!.id)
+        }
+        return
+      }
       if (store.activeView !== 'terminal' || !store.activeWorktreeId) {
         return
       }

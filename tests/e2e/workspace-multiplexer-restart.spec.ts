@@ -37,9 +37,18 @@ test('multiple multiplexer layouts and deletion survive app restarts', async ({
       'true'
     )
     await expect(tile).toHaveCount(0)
-    await selectLayout(page, 'Multiplexer 1')
+    await page.keyboard.press('Control+Tab')
+    await expect(page.getByRole('button', { name: 'Multiplexer 1', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
     await expect(tile).toHaveAttribute('data-workspace-multiplexer-slot-id', slotId!)
-    await selectLayout(page, 'Multiplexer 2')
+    await tile.locator('.xterm-screen').first().click()
+    await page.keyboard.press('Control+Tab')
+    await expect(page.getByRole('button', { name: 'Multiplexer 2', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
     await page.screenshot({ path: 'output/playwright/multiplexer-collections.png' })
     await session.close(app)
     app = null
