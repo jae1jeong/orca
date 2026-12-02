@@ -4,15 +4,14 @@ import { waitForSessionReady } from './helpers/store'
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 
 async function selectLayout(page: Page, name: string): Promise<void> {
-  await page.locator('[data-workspace-multiplexer-switcher]').click()
-  await page.getByRole('menuitemradio', { name, exact: true }).click()
+  await page.getByRole('button', { name, exact: true }).click()
 }
 
 test('multiple multiplexer layouts and deletion survive app restarts', async ({
   testRepoPath
 }, testInfo) => {
   test.setTimeout(180_000)
-  const session = createRestartSession(testInfo)
+  const session = createRestartSession(testInfo, { ELECTRON_RENDERER_URL: '' })
   let app: ElectronApplication | null = null
   try {
     let launched = await session.launch()
@@ -32,7 +31,11 @@ test('multiple multiplexer layouts and deletion survive app restarts', async ({
     const slotId = await tile.getAttribute('data-workspace-multiplexer-slot-id')
     await page.locator('[data-workspace-multiplexer-switcher]').click()
     await page.getByRole('menuitem', { name: 'Add multiplexer', exact: true }).click()
-    await expect(page.locator('[data-workspace-multiplexer-switcher]')).toHaveText('Multiplexer 2')
+    await expect(page.getByRole('button', { name: 'Multiplexer 1', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Multiplexer 2', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
     await expect(tile).toHaveCount(0)
     await selectLayout(page, 'Multiplexer 1')
     await expect(tile).toHaveAttribute('data-workspace-multiplexer-slot-id', slotId!)
@@ -45,7 +48,10 @@ test('multiple multiplexer layouts and deletion survive app restarts', async ({
     app = launched.app
     page = launched.page
     await waitForSessionReady(page)
-    await expect(page.locator('[data-workspace-multiplexer-switcher]')).toHaveText('Multiplexer 2')
+    await expect(page.getByRole('button', { name: 'Multiplexer 2', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
     await expect(page.locator('[data-workspace-multiplexer-slot-id]')).toHaveCount(0)
     await selectLayout(page, 'Multiplexer 1')
     await expect(page.locator('[data-workspace-multiplexer-slot-id]')).toHaveAttribute(
@@ -60,7 +66,10 @@ test('multiple multiplexer layouts and deletion survive app restarts', async ({
       .getByRole('dialog')
       .getByRole('button', { name: 'Delete multiplexer', exact: true })
       .click()
-    await expect(page.locator('[data-workspace-multiplexer-switcher]')).toHaveText('Multiplexer 1')
+    await expect(page.getByRole('button', { name: 'Multiplexer 1', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
     await expect(page.locator('[data-workspace-multiplexer-slot-id] .xterm:visible')).toHaveCount(1)
     await session.close(app)
     app = null
@@ -69,10 +78,11 @@ test('multiple multiplexer layouts and deletion survive app restarts', async ({
     app = launched.app
     page = launched.page
     await waitForSessionReady(page)
-    await expect(page.locator('[data-workspace-multiplexer-switcher]')).toHaveText('Multiplexer 1')
-    await page.locator('[data-workspace-multiplexer-switcher]').click()
-    await expect(page.getByRole('menuitemradio')).toHaveCount(1)
-    await expect(page.getByRole('menuitemradio', { name: 'Multiplexer 1' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Multiplexer 1', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await expect(page.getByRole('button', { name: 'Multiplexer 2', exact: true })).toHaveCount(0)
   } finally {
     if (app) {
       await session.close(app)

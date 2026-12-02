@@ -1,13 +1,10 @@
-import { useState } from 'react'
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Ellipsis, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuItem
 } from '@/components/ui/dropdown-menu'
 import {
@@ -26,6 +23,10 @@ export function WorkspaceMultiplexerSwitcher(): React.JSX.Element {
   const state = useAppStore((s) => s.workspaceMultiplexer)
   const layouts = getWorkspaceMultiplexerLayouts(state)
   const active = layouts.find((item) => item.id === state.activeLayoutId) ?? layouts[0]!
+  const activeTabRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active.id])
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const addLabel = translate('multiplexer.addLayout', 'Add multiplexer')
   const deleteLabel = translate('multiplexer.deleteLayout', 'Delete multiplexer')
@@ -36,31 +37,36 @@ export function WorkspaceMultiplexerSwitcher(): React.JSX.Element {
       : name
   }
   return (
-    <>
+    <div className="flex min-w-0 items-center gap-1">
+      <div className="scrollbar-sleek flex min-w-0 items-center gap-0.5 overflow-x-auto px-0.5">
+        {layouts.map((item) => (
+          <Button
+            key={item.id}
+            ref={item.id === active.id ? activeTabRef : undefined}
+            variant="ghost"
+            size="xs"
+            className="max-w-40 shrink-0 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+            aria-pressed={item.id === active.id}
+            title={layoutName(item.name)}
+            onClick={() => useAppStore.getState().selectWorkspaceMultiplexer(item.id)}
+          >
+            <span className="truncate">{layoutName(item.name)}</span>
+          </Button>
+        ))}
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            size="sm"
-            className="min-w-0 gap-1.5"
+            size="icon-xs"
+            className="shrink-0"
+            aria-label={translate('multiplexer.workspaceActions', 'Workspace actions')}
             data-workspace-multiplexer-switcher=""
           >
-            <span className="truncate">{layoutName(active.name)}</span>
-            <ChevronDown className="size-3.5 shrink-0" />
+            <Ellipsis className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-w-xs">
-          <DropdownMenuRadioGroup
-            value={active.id}
-            onValueChange={(id) => useAppStore.getState().selectWorkspaceMultiplexer(id)}
-          >
-            {layouts.map((item) => (
-              <DropdownMenuRadioItem key={item.id} value={item.id}>
-                <span className="truncate">{layoutName(item.name)}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={layouts.length >= 24}
             onSelect={() => useAppStore.getState().addWorkspaceMultiplexer()}
@@ -110,6 +116,6 @@ export function WorkspaceMultiplexerSwitcher(): React.JSX.Element {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   )
 }
