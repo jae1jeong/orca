@@ -16,7 +16,7 @@ import { runQuickCommandInNewTab } from '@/lib/run-quick-command-in-new-tab'
 import type { TerminalQuickCommand } from '../../../../shared/terminal-quick-command-types'
 import { useConfirmationDialog } from '@/components/confirmation-dialog-context'
 import { translate } from '@/i18n/i18n'
-import { TabBarQuickCommandsMenu } from './TabBarQuickCommandsMenu'
+import { TabBarQuickCommandsMenu, type WorkspaceActions } from './TabBarQuickCommandsMenu'
 import {
   flattenTerminalQuickCommandHosts,
   type HostedTerminalQuickCommand,
@@ -29,11 +29,13 @@ import { terminalQuickCommandMatchesWorkspaceProject } from '@/lib/terminal-quic
 type TabBarQuickCommandsButtonProps = {
   worktreeId: string
   groupId: string
+  workspaceActions?: WorkspaceActions
 }
 
 export function TabBarQuickCommandsButton({
   worktreeId,
-  groupId
+  groupId,
+  workspaceActions
 }: TabBarQuickCommandsButtonProps): React.JSX.Element | null {
   const recentByGroup = useAppStore((s) => s.recentQuickCommandIdByGroup)
   const repos = useAppStore((s) => s.repos)
@@ -164,12 +166,12 @@ export function TabBarQuickCommandsButton({
   // Without a repoId the button can't represent a repo-scoped run target, and
   // global-only mode would be confusing in a context that doesn't belong to a
   // repo at all.
-  if (!repoId) {
+  if (!repoId && !workspaceActions) {
     return null
   }
 
   // Empty state: single button that opens the dialog directly.
-  if (!hasAnyCommands && hosts.length === 1 && !remoteHostPending) {
+  if (!workspaceActions && !hasAnyCommands && hosts.length === 1 && !remoteHostPending) {
     return (
       <>
         <Tooltip>
@@ -202,7 +204,10 @@ export function TabBarQuickCommandsButton({
         <TerminalQuickCommandDialog
           open={editor !== null}
           mode={editor?.mode ?? 'add'}
-          command={editor?.command ?? createTerminalQuickCommandDraft({ type: 'repo', repoId })}
+          command={
+            editor?.command ??
+            createTerminalQuickCommandDraft({ type: 'repo', repoId: repoId ?? '' })
+          }
           repos={editorRepos}
           onOpenChange={(open) => !open && setEditor(null)}
           onSave={handleSaveCommand}
@@ -214,6 +219,8 @@ export function TabBarQuickCommandsButton({
   return (
     <>
       <TabBarQuickCommandsMenu
+        workspaceActions={workspaceActions}
+        commandsAvailable={Boolean(repoId)}
         repoCommands={repoCommands}
         globalCommands={globalCommands}
         mostRecent={mostRecent}
@@ -231,7 +238,9 @@ export function TabBarQuickCommandsButton({
       <TerminalQuickCommandDialog
         open={editor !== null}
         mode={editor?.mode ?? 'add'}
-        command={editor?.command ?? createTerminalQuickCommandDraft({ type: 'repo', repoId })}
+        command={
+          editor?.command ?? createTerminalQuickCommandDraft({ type: 'repo', repoId: repoId ?? '' })
+        }
         repos={editorRepos}
         onOpenChange={(open) => !open && setEditor(null)}
         onSave={handleSaveCommand}

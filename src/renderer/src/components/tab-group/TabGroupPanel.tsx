@@ -271,14 +271,12 @@ export default function TabGroupPanel({
     >
       {/* Why: each split needs a draggable tab row because the hidden-inset titlebar has only one shared center slot. */}
       <div
-        className={`@container/tab-group-header shrink-0 border-b border-border bg-card ${tabBarSlots?.leading ? 'h-auto' : 'h-[32px]'}`}
+        className="h-8 shrink-0 border-b border-border bg-card"
         data-tab-group-strip-id={groupId}
         data-terminal-focus-release-surface="true"
         data-worktree-id={worktreeId}
       >
-        <div
-          className={`flex items-stretch pr-1.5 ${tabBarSlots?.leading ? 'h-[31px] @max-xl/tab-group-header:h-auto @max-xl/tab-group-header:grid @max-xl/tab-group-header:grid-cols-[minmax(0,1fr)_auto]' : 'h-full'}`}
-        >
+        <div className="flex h-full items-stretch pr-1.5">
           {/* Why: Electron drag hit-test respects no-drag only on DOM descendants, not z-index siblings, so this no-drag spacer keeps the collapsed left-sidebar's floating toggle clickable. */}
           {reserveCollapsedSidebarHeaderSpace && !sidebarOpen ? (
             <div
@@ -291,22 +289,14 @@ export default function TabGroupPanel({
               }
             />
           ) : null}
-          {tabBarSlots?.leading ? (
-            <div className="contents @max-xl/tab-group-header:flex @max-xl/tab-group-header:h-8 @max-xl/tab-group-header:min-w-0">
-              {tabBarSlots.leading}
-            </div>
-          ) : null}
-          <div
-            className={`min-w-0 flex-1 h-full ${tabBarSlots?.leading ? '@max-xl/tab-group-header:order-3 @max-xl/tab-group-header:col-span-2 @max-xl/tab-group-header:h-8 @max-xl/tab-group-header:border-t @max-xl/tab-group-header:border-border' : ''}`}
-          >
-            {tabBar}
-          </div>
+          {tabBarSlots?.leading}
+          <div className="min-w-0 flex-1 h-full">{tabBar}</div>
           <div
             className="ml-1.5 flex shrink-0 items-center gap-0.5"
             style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
           >
             <div className={focusedActionChromeClassName}>
-              {isFocused ? (
+              {isFocused && !tabBarSlots?.leading ? (
                 <TabBarQuickCommandsButton worktreeId={worktreeId} groupId={groupId} />
               ) : null}
               {isFocused && hasSplitGroups ? (

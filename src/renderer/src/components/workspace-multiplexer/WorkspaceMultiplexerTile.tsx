@@ -25,6 +25,7 @@ import type {
   WorkspaceMultiplexerSlot
 } from '../../../../shared/workspace-multiplexer-types'
 import TabGroupPanel from '../tab-group/TabGroupPanel'
+import { TabBarQuickCommandsButton } from '../tab-bar/TabBarQuickCommandsButton'
 import type { HoveredTabInsertion } from '../tab-group/useTabDragSplit'
 import type {
   WorkspaceMultiplexerHoveredDropTarget,
@@ -207,9 +208,7 @@ export function WorkspaceMultiplexerTile({
       <SortableContext items={tabs.map((tab) => `workspace-multiplexer-slot:${tab.slot.id}`)}>
         <div
           className={`flex h-full min-w-0 items-stretch overflow-x-auto overflow-y-hidden ${
-            hasTabGroup
-              ? 'max-w-[50%] flex-[0_1_auto] @max-xl/tab-group-header:max-w-full @max-xl/tab-group-header:flex-1'
-              : 'flex-1 border-r border-border/70'
+            hasTabGroup ? 'max-w-[24%] flex-[0_1_auto]' : 'flex-1 border-r border-border/70'
           }`}
           data-workspace-multiplexer-tab-strip=""
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
@@ -240,7 +239,7 @@ export function WorkspaceMultiplexerTile({
       </SortableContext>
       {hasTabGroup ? (
         <span
-          className="flex h-full w-5 shrink-0 items-center justify-center text-muted-foreground/70 @max-xl/tab-group-header:hidden"
+          className="flex h-full w-3 shrink-0 items-center justify-center text-muted-foreground/70"
           data-workspace-multiplexer-hierarchy-marker=""
           aria-hidden
         >
@@ -249,67 +248,81 @@ export function WorkspaceMultiplexerTile({
       ) : null}
     </>
   )
-  const tileActions = (
-    <DropdownMenu modal={false}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={translate('multiplexer.workspaceActions', 'Workspace actions')}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Ellipsis className="size-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>
-          {translate('multiplexer.workspaceActions', 'Workspace actions')}
-        </TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end">
-        {slot.groupId && !unavailable ? (
-          <>
-            <TileAction
-              label={translate(
-                'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.splitRight',
-                'Split workspace right'
-              )}
-              onClick={() => onSplit('right')}
-            >
-              <PanelRightOpen className="size-3.5" />
-            </TileAction>
-            <TileAction
-              label={translate(
-                'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.splitDown',
-                'Split workspace down'
-              )}
-              onClick={() => onSplit('down')}
-            >
-              <PanelBottomOpen className="size-3.5" />
-            </TileAction>
-          </>
-        ) : null}
-        <TileAction
-          label={
-            isExpanded
-              ? translate(
-                  'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.restore',
-                  'Restore Workspace Multiplexer layout'
-                )
-              : translate(
-                  'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.maximize',
-                  'Maximize workspace'
-                )
-          }
-          onClick={onToggleExpanded}
-        >
-          {isExpanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-        </TileAction>
-      </DropdownMenuContent>
-    </DropdownMenu>
+  const actionsTrigger = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={translate('multiplexer.workspaceActions', 'Workspace actions')}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Ellipsis className="size-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+      </TooltipTrigger>
+      <TooltipContent>
+        {translate('multiplexer.workspaceActions', 'Workspace actions')}
+      </TooltipContent>
+    </Tooltip>
   )
+  const actionItems = (
+    <>
+      {slot.groupId && !unavailable ? (
+        <>
+          <TileAction
+            label={translate(
+              'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.splitRight',
+              'Split workspace right'
+            )}
+            onClick={() => onSplit('right')}
+          >
+            <PanelRightOpen className="size-3.5" />
+          </TileAction>
+          <TileAction
+            label={translate(
+              'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.splitDown',
+              'Split workspace down'
+            )}
+            onClick={() => onSplit('down')}
+          >
+            <PanelBottomOpen className="size-3.5" />
+          </TileAction>
+        </>
+      ) : null}
+      <TileAction
+        label={
+          isExpanded
+            ? translate(
+                'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.restore',
+                'Restore Workspace Multiplexer layout'
+              )
+            : translate(
+                'auto.components.workspace.multiplexer.WorkspaceMultiplexerTile.maximize',
+                'Maximize workspace'
+              )
+        }
+        onClick={onToggleExpanded}
+      >
+        {isExpanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+      </TileAction>
+    </>
+  )
+  const tileActions =
+    hasTabGroup && slot.groupId ? (
+      <TabBarQuickCommandsButton
+        key={slot.id}
+        groupId={slot.groupId}
+        worktreeId={slot.worktreeId}
+        workspaceActions={{ trigger: actionsTrigger, items: actionItems }}
+      />
+    ) : (
+      <DropdownMenu modal={false}>
+        {actionsTrigger}
+        <DropdownMenuContent align="end">{actionItems}</DropdownMenuContent>
+      </DropdownMenu>
+    )
 
   return (
     <section

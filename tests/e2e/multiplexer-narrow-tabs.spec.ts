@@ -9,7 +9,21 @@ test('narrow multiplexer panes keep both terminal tabs clickable', async ({
   const { app, page } = await session.launch()
   try {
     await waitForSessionReady(page)
-    await page.evaluate(() => window.__store!.getState().updateSettings({ uiLanguage: 'en' }))
+    await page.evaluate(() =>
+      window.__store!.getState().updateSettings({
+        uiLanguage: 'en',
+        terminalQuickCommands: [
+          {
+            id: 'multiplexer-menu-command',
+            label: 'Multiplexer test command',
+            scope: { type: 'global' },
+            action: 'terminal-command',
+            command: 'echo multiplexer-menu',
+            appendEnter: true
+          }
+        ]
+      })
+    )
     const worktreeId = await attachRepoAndOpenTerminal(page, testRepoPath)
     await page.locator('[data-workspace-multiplexer-trigger]').click()
     await page
@@ -27,14 +41,14 @@ test('narrow multiplexer panes keep both terminal tabs clickable', async ({
       await state.openNewTerminalTabInActiveWorkspace(groupId)
     })
     await tile.evaluate((element) => {
-      element.style.maxWidth = '460px'
+      element.style.maxWidth = '520px'
     })
     const tabs = tile.locator('.terminal-tab-strip [data-tab-id]')
     await expect(tabs).toHaveCount(2)
     const workspace = tile.locator('[data-workspace-multiplexer-tab-id]').first()
     const workspaceBox = (await workspace.boundingBox())!
     const terminalBox = (await tabs.first().boundingBox())!
-    expect(terminalBox.y).toBeGreaterThanOrEqual(workspaceBox.y + workspaceBox.height)
+    expect(Math.abs(terminalBox.y - workspaceBox.y)).toBeLessThanOrEqual(1)
     for (const tab of await tabs.all()) {
       await tab.click()
       await expect(tab).toHaveAttribute('data-active', 'true')
@@ -60,7 +74,7 @@ test('narrow multiplexer panes keep both terminal tabs clickable', async ({
     await page.getByRole('menuitemradio').last().click()
     await expect(tabs.last()).toHaveAttribute('data-active', 'true')
     await tile.evaluate((element) => {
-      element.style.maxWidth = '460px'
+      element.style.maxWidth = '520px'
     })
     const strip = tile.locator('[data-tab-group-strip-id]')
     await strip.screenshot({ path: 'output/playwright/multiplexer-narrow-tabs.png' })
@@ -75,6 +89,18 @@ test('narrow multiplexer panes keep both terminal tabs clickable', async ({
       }
     })
     await expect(tabs).toHaveCount(6)
+    await expect
+      .poll(() =>
+        tile.locator('.terminal-tab-strip').evaluate((strip) => {
+          const bounds = strip.getBoundingClientRect()
+          return [...strip.querySelectorAll('[data-tab-id]')].filter((tab) => {
+            const rect = tab.getBoundingClientRect()
+            return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+          }).length
+        })
+      )
+      .toBeGreaterThanOrEqual(3)
+    await strip.screenshot({ path: 'output/playwright/multiplexer-dense-tabs.png' })
     await expect
       .poll(() =>
         tile
@@ -97,6 +123,13 @@ test('narrow multiplexer panes keep both terminal tabs clickable', async ({
         return Math.abs(a.y - b.y)
       })
       .toBeLessThanOrEqual(1)
+    await expect(
+      tile.getByRole('button', { name: /Run quick command|More quick commands/ })
+    ).toHaveCount(0)
+    await tile.getByRole('button', { name: 'Workspace actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Command', exact: true }).click()
+    await page.getByText('Multiplexer test command', { exact: true }).click()
+    await expect(tabs).toHaveCount(7)
   } finally {
     await session.close(app)
     await session.dispose()

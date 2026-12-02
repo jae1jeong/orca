@@ -10,15 +10,12 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
-import {
-  getTerminalQuickCommandBody,
-  isTerminalAgentQuickCommand
-} from '../../../../shared/terminal-quick-commands'
-import { getAgentLabel } from '@/lib/agent-catalog'
+import { TabBarRunQuickCommandButton } from './TabBarRunQuickCommandButton'
 import { TabBarQuickCommandItem } from './TabBarQuickCommandItem'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
@@ -33,7 +30,11 @@ import type {
   HostedTerminalQuickCommand,
   TerminalQuickCommandHost
 } from '@/hooks/use-terminal-quick-command-hosts'
+export type WorkspaceActions = { trigger: React.JSX.Element; items: React.ReactNode }
+
 type TabBarQuickCommandsMenuProps = {
+  workspaceActions?: WorkspaceActions
+  commandsAvailable?: boolean
   repoCommands: readonly HostedTerminalQuickCommand[]
   globalCommands: readonly HostedTerminalQuickCommand[]
   mostRecent: HostedTerminalQuickCommand | null
@@ -48,6 +49,8 @@ type TabBarQuickCommandsMenuProps = {
 }
 
 export function TabBarQuickCommandsMenu({
+  workspaceActions,
+  commandsAvailable = true,
   repoCommands,
   globalCommands,
   mostRecent,
@@ -62,6 +65,9 @@ export function TabBarQuickCommandsMenu({
 }: TabBarQuickCommandsMenuProps): React.JSX.Element {
   const openMenuShortcutCombos = useShortcutKeyComboDetails('tab.openQuickCommandsMenu')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [showWorkspaceCommands, setShowWorkspaceCommands] = useState(false)
+  const showingCommands = !workspaceActions || showWorkspaceCommands
+  const menuContentRef = useRef<HTMLDivElement>(null)
   const [moreCommandsTooltipOpen, setMoreCommandsTooltipOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [commandValueOverride, setCommandValueOverride] = useState<string | null>(null)
@@ -136,33 +142,36 @@ export function TabBarQuickCommandsMenu({
     (next: boolean): void => {
       setMenuOpen(next)
       if (next) {
-        onMenuOpen()
+        if (!workspaceActions) {
+          onMenuOpen()
+        }
         suppressMoreCommandsTooltipRef.current = false
         setMoreCommandsTooltipOpen(false)
         setCommandValueOverride(null)
         return
       }
       suppressMoreCommandsTooltipRef.current = true
+      setShowWorkspaceCommands(false)
       setMoreCommandsTooltipOpen(false)
       cancelFocusFrame()
       setQuery('')
       setCommandValueOverride(null)
     },
-    [cancelFocusFrame, onMenuOpen]
+    [cancelFocusFrame, onMenuOpen, workspaceActions]
   )
   const closeMenu = useCallback((): void => {
     handleOpenChange(false)
   }, [handleOpenChange])
   useTabBarQuickCommandsShortcut({ menuOpen, onOpenChange: handleOpenChange })
   useEffect(() => {
-    if (!menuOpen || !showSearch) {
+    if (!menuOpen || !showingCommands || !showSearch) {
       return
     }
     // Why: Radix focuses the menu surface by default; search-first UX needs
     // the input ready so Enter can run the highlighted command.
     focusSearchInput()
     return cancelFocusFrame
-  }, [cancelFocusFrame, focusSearchInput, menuOpen, showSearch])
+  }, [cancelFocusFrame, focusSearchInput, menuOpen, showSearch, showingCommands])
   const runAndClose = useCallback(
     (entry: HostedTerminalQuickCommand): void => {
       closeMenu()
@@ -188,95 +197,59 @@ export function TabBarQuickCommandsMenu({
   const innerButtonBase =
     'flex items-center bg-transparent leading-none text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
   return (
-    <div className={splitButtonClass}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={() => mostRecent && runAndClose(mostRecent)}
-            disabled={!mostRecent}
-            className={cn(innerButtonBase, 'gap-1.5 rounded-l-md rounded-r-none px-1.5')}
-            aria-label={
-              mostRecent
-                ? translate(
-                    'auto.components.tab.bar.TabBarQuickCommandsButton.b775303755',
-                    'Run quick command: {{value0}}',
-                    { value0: mostRecent.command.label }
-                  )
-                : translate(
-                    'auto.components.tab.bar.TabBarQuickCommandsButton.85482c57bc',
-                    'Run quick command'
-                  )
-            }
-          >
-            <Play className="size-3 shrink-0" fill="currentColor" strokeWidth={0} />
-            <span className="max-w-[160px] truncate text-[12px] font-medium">
-              {mostRecent?.command.label ??
-                translate('auto.components.tab.bar.TabBarQuickCommandsButton.7b1c9d6ae1', 'Run')}
-            </span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>
-          {mostRecent
-            ? isTerminalAgentQuickCommand(mostRecent.command)
-              ? translate(
-                  'auto.components.tab.bar.TabBarQuickCommandsButton.77ac113df0',
-                  'Start {{value0}}: {{value1}}',
-                  {
-                    value0: getAgentLabel(mostRecent.command.agent),
-                    value1: getTerminalQuickCommandBody(mostRecent.command)
-                  }
-                )
-              : translate(
-                  'auto.components.tab.bar.TabBarQuickCommandsButton.37e1bb90ce',
-                  'Run: {{value0}}',
-                  { value0: getTerminalQuickCommandBody(mostRecent.command) }
-                )
-            : translate(
-                'auto.components.tab.bar.TabBarQuickCommandsButton.85482c57bc',
-                'Run quick command'
-              )}
-        </TooltipContent>
-      </Tooltip>
+    <div className={workspaceActions ? 'contents' : splitButtonClass}>
+      {!workspaceActions && (
+        <TabBarRunQuickCommandButton
+          mostRecent={mostRecent}
+          onRun={runAndClose}
+          className={innerButtonBase}
+        />
+      )}
       <DropdownMenu modal={false} open={menuOpen} onOpenChange={handleOpenChange}>
-        <Tooltip open={moreCommandsTooltipOpen} onOpenChange={handleMoreCommandsTooltipOpenChange}>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  innerButtonBase,
-                  'justify-center rounded-l-none rounded-r-md border-l border-border/60 px-1'
-                )}
-                aria-label={moreCommandsLabel}
-                onPointerEnter={allowMoreCommandsTooltip}
-                onBlur={allowMoreCommandsTooltip}
-              >
-                <ChevronDown className="size-3" strokeWidth={2.5} />
-              </button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            <span className="inline-flex items-center gap-1.5">
-              <span>{moreCommandsLabel}</span>
-              {openMenuShortcutCombos.map((shortcut, index) => (
-                <ShortcutKeyCombo
-                  key={`${shortcut.keys.join('-')}-${index}`}
-                  keys={shortcut.keys}
-                  doubleTap={shortcut.doubleTap}
-                  className="gap-0.5"
-                  keyCapClassName="min-w-0 border-background/30 bg-background/10 px-1 py-0 text-[10px] text-background shadow-none"
-                  separatorClassName="mx-0 text-[10px] text-background/70"
-                />
-              ))}
-            </span>
-          </TooltipContent>
-        </Tooltip>
+        {workspaceActions?.trigger ?? (
+          <Tooltip
+            open={moreCommandsTooltipOpen}
+            onOpenChange={handleMoreCommandsTooltipOpenChange}
+          >
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    innerButtonBase,
+                    'justify-center rounded-l-none rounded-r-md border-l border-border/60 px-1'
+                  )}
+                  aria-label={moreCommandsLabel}
+                  onPointerEnter={allowMoreCommandsTooltip}
+                  onBlur={allowMoreCommandsTooltip}
+                >
+                  <ChevronDown className="size-3" strokeWidth={2.5} />
+                </button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              <span className="inline-flex items-center gap-1.5">
+                <span>{moreCommandsLabel}</span>
+                {openMenuShortcutCombos.map((shortcut, index) => (
+                  <ShortcutKeyCombo
+                    key={`${shortcut.keys.join('-')}-${index}`}
+                    keys={shortcut.keys}
+                    doubleTap={shortcut.doubleTap}
+                    className="gap-0.5"
+                    keyCapClassName="min-w-0 border-background/30 bg-background/10 px-1 py-0 text-[10px] text-background shadow-none"
+                    separatorClassName="mx-0 text-[10px] text-background/70"
+                  />
+                ))}
+              </span>
+            </TooltipContent>
+          </Tooltip>
+        )}
         <DropdownMenuContent
+          ref={menuContentRef}
           align="end"
           side="bottom"
           sideOffset={6}
-          className="w-80 p-0"
+          className={showingCommands ? 'w-80 p-0' : undefined}
           onCompositionStart={() => {
             if (!showSearch) {
               menuImeEnter.setComposing(true)
@@ -291,7 +264,12 @@ export function TabBarQuickCommandsMenu({
             if (!showSearch && menuImeEnter.ownsKeyDown(event)) {
               return
             }
-            if (event.key !== 'Enter' || showSearch || filteredVisibleCommands.length !== 1) {
+            if (
+              !showingCommands ||
+              event.key !== 'Enter' ||
+              showSearch ||
+              filteredVisibleCommands.length !== 1
+            ) {
               return
             }
             event.preventDefault()
@@ -304,100 +282,122 @@ export function TabBarQuickCommandsMenu({
           }}
           onBlur={menuImeEnter.reset}
         >
-          <Command
-            shouldFilter={false}
-            loop
-            value={commandValue}
-            onValueChange={setCommandValueOverride}
-            className="bg-transparent"
-          >
-            {showSearch ? (
-              <CommandInput
-                ref={searchInputRef}
-                autoFocus
-                placeholder={translate(
-                  'auto.components.tab.bar.TabBarQuickCommandsButton.f3a8c2d1e7',
-                  'Search quick commands...'
-                )}
-                value={query}
-                onValueChange={(nextQuery) => {
-                  // Why: a new query changes the filtered list, so keyboard
-                  // selection should jump to the best match immediately.
-                  setCommandValueOverride(null)
-                  setQuery(nextQuery)
-                }}
-                onCompositionStart={searchInput.onCompositionStart}
-                onCompositionEnd={searchInput.onCompositionEnd}
-                onKeyDown={searchInput.onKeyDown}
-                onKeyUp={searchInput.onKeyUp}
-                onBlur={searchInput.onBlur}
-                className="h-9 py-2 text-[12px]"
-                wrapperClassName="border-b border-border/50 px-2"
-                iconClassName="h-3.5 w-3.5"
-              />
-            ) : null}
-            <CommandList ref={commandListRef} className="max-h-72 py-1">
-              {filteredVisibleCommands.length === 0 ? (
-                <CommandEmpty className="py-4 text-center text-[11px]">
-                  {query.trim()
-                    ? translate(
-                        'auto.components.tab.bar.TabBarQuickCommandsButton.b4e7f9a2c1',
-                        'No commands match'
-                      )
-                    : translate(
-                        'auto.components.tab.bar.TabBarQuickCommandsButton.20bbd75896',
-                        'No commands'
-                      )}
-                </CommandEmpty>
-              ) : null}
-              {filteredRepoCommands.map((entry) => (
-                <TabBarQuickCommandItem
-                  key={entry.key}
-                  entry={entry}
-                  showHostLabel={addHosts.length > 1}
-                  onRun={() => runAndClose(entry)}
-                  onEdit={() => {
-                    closeMenu()
-                    onEditCommand(entry)
+          {!showingCommands ? (
+            <>
+              {commandsAvailable && (
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    menuContentRef.current?.focus()
+                    onMenuOpen()
+                    setShowWorkspaceCommands(true)
                   }}
-                  onDelete={() => {
+                >
+                  <Play />
+                  {translate(
+                    'auto.components.tab.bar.TabBarQuickCommandsButton.a2c7a33831',
+                    'Command'
+                  )}
+                </DropdownMenuItem>
+              )}
+              {workspaceActions?.items}
+            </>
+          ) : (
+            <Command
+              shouldFilter={false}
+              loop
+              value={commandValue}
+              onValueChange={setCommandValueOverride}
+              className="bg-transparent"
+            >
+              {showSearch ? (
+                <CommandInput
+                  ref={searchInputRef}
+                  autoFocus
+                  placeholder={translate(
+                    'auto.components.tab.bar.TabBarQuickCommandsButton.f3a8c2d1e7',
+                    'Search quick commands...'
+                  )}
+                  value={query}
+                  onValueChange={(nextQuery) => {
+                    // Why: a new query changes the filtered list, so keyboard
+                    // selection should jump to the best match immediately.
+                    setCommandValueOverride(null)
+                    setQuery(nextQuery)
+                  }}
+                  onCompositionStart={searchInput.onCompositionStart}
+                  onCompositionEnd={searchInput.onCompositionEnd}
+                  onKeyDown={searchInput.onKeyDown}
+                  onKeyUp={searchInput.onKeyUp}
+                  onBlur={searchInput.onBlur}
+                  className="h-9 py-2 text-[12px]"
+                  wrapperClassName="border-b border-border/50 px-2"
+                  iconClassName="h-3.5 w-3.5"
+                />
+              ) : null}
+              <CommandList ref={commandListRef} className="max-h-72 py-1">
+                {filteredVisibleCommands.length === 0 ? (
+                  <CommandEmpty className="py-4 text-center text-[11px]">
+                    {query.trim()
+                      ? translate(
+                          'auto.components.tab.bar.TabBarQuickCommandsButton.b4e7f9a2c1',
+                          'No commands match'
+                        )
+                      : translate(
+                          'auto.components.tab.bar.TabBarQuickCommandsButton.20bbd75896',
+                          'No commands'
+                        )}
+                  </CommandEmpty>
+                ) : null}
+                {filteredRepoCommands.map((entry) => (
+                  <TabBarQuickCommandItem
+                    key={entry.key}
+                    entry={entry}
+                    showHostLabel={addHosts.length > 1}
+                    onRun={() => runAndClose(entry)}
+                    onEdit={() => {
+                      closeMenu()
+                      onEditCommand(entry)
+                    }}
+                    onDelete={() => {
+                      closeMenu()
+                      onDeleteCommand(entry)
+                    }}
+                  />
+                ))}
+                {filteredRepoCommands.length > 0 && filteredGlobalCommands.length > 0 ? (
+                  <CommandSeparator className="my-1" />
+                ) : null}
+                {filteredGlobalCommands.map((entry) => (
+                  <TabBarQuickCommandItem
+                    key={entry.key}
+                    entry={entry}
+                    showHostLabel={addHosts.length > 1}
+                    onRun={() => runAndClose(entry)}
+                    onEdit={() => {
+                      closeMenu()
+                      onEditCommand(entry)
+                    }}
+                    onDelete={() => {
+                      closeMenu()
+                      onDeleteCommand(entry)
+                    }}
+                  />
+                ))}
+              </CommandList>
+              {hostOwnershipPending ? (
+                <TabBarQuickCommandHostLoadStatus failed={hostLoadFailed} />
+              ) : (
+                <TabBarQuickCommandAddActions
+                  hosts={addHosts}
+                  onAdd={(hostId) => {
                     closeMenu()
-                    onDeleteCommand(entry)
+                    onAddCommand(hostId)
                   }}
                 />
-              ))}
-              {filteredRepoCommands.length > 0 && filteredGlobalCommands.length > 0 ? (
-                <CommandSeparator className="my-1" />
-              ) : null}
-              {filteredGlobalCommands.map((entry) => (
-                <TabBarQuickCommandItem
-                  key={entry.key}
-                  entry={entry}
-                  showHostLabel={addHosts.length > 1}
-                  onRun={() => runAndClose(entry)}
-                  onEdit={() => {
-                    closeMenu()
-                    onEditCommand(entry)
-                  }}
-                  onDelete={() => {
-                    closeMenu()
-                    onDeleteCommand(entry)
-                  }}
-                />
-              ))}
-            </CommandList>
-            {hostOwnershipPending ? (
-              <TabBarQuickCommandHostLoadStatus failed={hostLoadFailed} />
-            ) : (
-              <TabBarQuickCommandAddActions
-                hosts={addHosts}
-                onAdd={(hostId) => {
-                  closeMenu()
-                  onAddCommand(hostId)
-                }}
-              />
-            )}
-          </Command>
+              )}
+            </Command>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

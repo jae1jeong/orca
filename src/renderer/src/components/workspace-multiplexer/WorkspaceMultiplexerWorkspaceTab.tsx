@@ -19,7 +19,6 @@ import {
   getTabStripBorderClasses,
   type DropIndicator
 } from '../tab-bar/drop-indicator'
-import { TAB_CONTAINER_WIDTH_CLASSES } from '../tab-bar/tab-width-rules'
 import { useTabStripPointerActivation } from '../tab-bar/tab-strip-pointer-activation'
 import type { WorkspaceMultiplexerSlotDragData } from './WorkspaceMultiplexerDragScope'
 import type { WorkspaceMultiplexerCatalogItem } from './workspace-multiplexer-model'
@@ -91,7 +90,7 @@ export function WorkspaceMultiplexerWorkspaceTab({
           {...listeners}
           aria-label={tabLabel}
           title={tabLabel}
-          className={`group relative flex h-full cursor-pointer select-none items-center gap-1.5 px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring ${TAB_CONTAINER_WIDTH_CLASSES} ${getTabStripBorderClasses(hasTabsToRight, { includeTopBorder: false })} ${getDropIndicatorClasses(dropIndicator)} ${getTabRootStateClasses(active)}`}
+          className={`group relative flex h-full w-28 min-w-20 cursor-pointer select-none items-center gap-1 px-1.5 text-[11px] outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring ${getTabStripBorderClasses(hasTabsToRight, { includeTopBorder: false })} ${getDropIndicatorClasses(dropIndicator)} ${getTabRootStateClasses(active)}`}
           onPointerDown={(event) =>
             onPointerDown(
               event,
@@ -152,7 +151,7 @@ export function WorkspaceMultiplexerWorkspaceTab({
           </span>
           <button
             type="button"
-            className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="absolute right-1 flex size-5 items-center justify-center rounded-sm bg-card text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             aria-label={removeLabel}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
